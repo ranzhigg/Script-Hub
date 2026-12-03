@@ -643,18 +643,24 @@ test('QX JSON-JQ comments stay valid or are removed without emitting a bare Surg
     '^https:\\/\\/example\\.com\\/active-two url jsonjq-response-body .data.other = true',
   ].join('\n')
 
-  const preserved = await convert(source, 'surge-module', {}, 'qx-rewrite', { jqEnabled: 'true' })
-  assert.ok(preserved.body.includes("#http-response-jq ^https:\\/\\/example\\.com\\/disabled "))
-  assert.doesNotMatch(preserved.body, /http-response-jq #/)
-  assert.doesNotMatch(preserved.body, /^http-response-jq\s*$/m)
+  for (const [label, parserSource] of [
+    ['Beta', parser],
+    ['Stable', stableParser],
+  ]) {
+    const runtime = { parser: parserSource }
+    const preserved = await convert(source, 'surge-module', {}, 'qx-rewrite', { jqEnabled: 'true' }, runtime)
+    assert.ok(preserved.body.includes("#http-response-jq ^https:\\/\\/example\\.com\\/disabled "), label)
+    assert.doesNotMatch(preserved.body, /http-response-jq #/, label)
+    assert.doesNotMatch(preserved.body, /^http-response-jq\s*$/m, label)
 
-  const removed = await convert(source, 'surge-module', {}, 'qx-rewrite', {
-    del: 'true',
-    jqEnabled: 'true',
-  })
-  assert.doesNotMatch(removed.body, /disabled/)
-  assert.equal((removed.body.match(/^http-response-jq\s+/gm) || []).length, 2)
-  assert.doesNotMatch(removed.body, /^http-response-jq\s*$/m)
+    const removed = await convert(source, 'surge-module', {}, 'qx-rewrite', {
+      del: 'true',
+      jqEnabled: 'true',
+    }, runtime)
+    assert.doesNotMatch(removed.body, /disabled/, label)
+    assert.equal((removed.body.match(/^http-response-jq\s+/gm) || []).length, 2, label)
+    assert.doesNotMatch(removed.body, /^http-response-jq\s*$/m, label)
+  }
 })
 
 test('commented native Loon v2 Rewrite stays independent from the next rule', async () => {
